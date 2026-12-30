@@ -1,0 +1,55 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Brand & Futuristic Accent Palette
+val ElectricBlue = Color(0xFF3B82F6)
+val ElectricBlueBright = Color(0xFF60A5FA)
+val ElectricBlueDeep = Color(0xFF1D4ED8)
+val IndigoViolet = Color(0xFF7C5CFF)
+val VioletSoft = Color(0xFFA78BFA)
+val CyanSpark = Color(0xFF22D3EE)
+
+// Semantic Status Colors
+val StatusEmerald = Color(0xFF10B981)
+val StatusEmeraldContainerDark = Color(0xFF062C22)
+val StatusEmeraldContainerLight = Color(0xFFD1FAE5)
+val StatusAmber = Color(0xFFF59E0B)
+val StatusAmberContainerDark = Color(0xFF322106)
+val StatusAmberContainerLight = Color(0xFFFEF3C7)
+val StatusRose = Color(0xFFEF4444)
+val StatusRoseContainerDark = Color(0xFF351115)
+val StatusRoseContainerLight = Color(0xFFFEE2E2)
+val StatusCyanContainerDark = Color(0xFF082A38)
+val StatusCyanContainerLight = Color(0xFFCFFAFE)
+
+// Dark Theme Neutrals (Obsidian / Deep Navy / Dark Charcoal)
+val Obsidian = Color(0xFF070A12)
+val DeepNavy = Color(0xFF0B1020)
+val NavySurface = Color(0xFF11182D)
+val NavySurfaceElevated = Color(0xFF161F38)
+val NavySurfaceHighest = Color(0xFF1E2947)
+val NavyBorder = Color(0xFF253256)
+val NavyBorderSubtle = Color(0xFF1B2542)
+val InkDarkPrimary = Color(0xFFF1F5F9)
+val InkDarkSecondary = Color(0xFF94A3B8)
+val InkDarkTertiary = Color(0xFF64748B)
+
+// Light Theme Neutrals (Enterprise Crisp White / Cool Slate)
+val SlateCanvas = Color(0xFFF5F7FC)
+val CrispWhite = Color(0xFFFFFFFF)
+val SlateSurfaceLow = Color(0xFFEDF1F9)
+val SlateSurfaceHigh = Color(0xFFE2E8F4)
+val SlateBorder = Color(0xFFD8E0EE)
+val InkLightPrimary = Color(0xFF0F172A)
+val InkLightSecondary = Color(0xFF475569)
+val InkLightTertiary = Color(0xFF64748B)
+
+// Code Editor Colors (Dark Console)
+val ConsoleBackground = Color(0xFF080D1A)
+val ConsoleGutter = Color(0xFF0E1528)
+val CodeKeyword = Color(0xFF8B9DFF)
+val CodeString = Color(0xFF7CE8A6)
+val CodeComment = Color(0xFF5D7094)
+val CodeType = Color(0xFF6AD9F5)
+val CodeDefault = Color(0xFFE2E8F0)

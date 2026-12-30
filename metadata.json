@@ -1,0 +1,6 @@
+{
+  "name": "AI Builder",
+  "description": "Enterprise AI software development platform prototype for planning, designing, building, testing, and organizing software projects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
