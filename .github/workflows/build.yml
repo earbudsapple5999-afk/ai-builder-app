@@ -1,3 +1,4 @@
+
 name: Build APK
 permissions:
   contents: write
@@ -12,56 +13,12 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Make Brain file
-        run: |
-          cat > /tmp/GeminiAiClient.kt <<'KT'
-          package com.example.data.integration
-          import kotlinx.coroutines.Dispatchers
-          import kotlinx.coroutines.withContext
-          import org.json.JSONArray
-          import org.json.JSONObject
-          import java.net.URL
-          import javax.net.ssl.HttpsURLConnection
-          class GeminiAiClient : AiProviderClient {
-              override val connectionState = BackendConnectionState.CONNECTED
-              override suspend fun sendProjectPrompt(projectId: String?, projectContextSummary: String, prompt: String): IntegrationResult<String> = withContext(Dispatchers.IO) {
-                  try {
-                      val full = "You are an expert website builder AI. Reply with a short friendly summary in Hinglish, then give ONE complete ready-to-run single-file HTML website code inside a html code block. Use inline CSS and JavaScript, beautiful, mobile friendly, fully working with demo data. Project context: " + projectContextSummary + " User request: " + prompt
-                      val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", full)))))
-                      var lastError = "No response"
-                      for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")) {
-                          val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=__KEY__")
-                          val conn = url.openConnection() as HttpsURLConnection
-                          conn.requestMethod = "POST"
-                          conn.setRequestProperty("Content-Type", "application/json")
-                          conn.connectTimeout = 30000
-                          conn.readTimeout = 120000
-                          conn.doOutput = true
-                          conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                          val text = (if (conn.responseCode == 200) conn.inputStream else conn.errorStream).bufferedReader().readText()
-                          if (conn.responseCode == 200) {
-                              val parts = JSONObject(text).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-                              val sb = StringBuilder()
-                              for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
-                              return@withContext IntegrationResult.Success(sb.toString())
-                          }
-                          lastError = model + " error " + conn.responseCode + ": " + text.take(300)
-                      }
-                      IntegrationResult.Failure(lastError)
-                  } catch (e: Exception) {
-                      IntegrationResult.Failure("Brain error: " + (e.message ?: "unknown"))
-                  }
-              }
-          }
-          KT
       - name: Add Brain
         run: |
           cat > /tmp/brain.py <<'PY'
           import os, pathlib, re
           root = pathlib.Path(".")
-          hits = [p for p in root.rglob("AiBuilderRepository.kt") if "/build/" not in str(p)]
-          print("REPO FILE", hits)
-          repo = hits[0]
+          repo = list(root.rglob("AiBuilderRepository.kt"))[0]
           base = repo.parents[2]
           key = os.environ.get("GEMINI_API_KEY", "")
           print("KEY LENGTH", len(key))
@@ -80,7 +37,6 @@ jobs:
               if "signing" not in t:
                   continue
               t = re.sub(r"signingConfig\s*=\s*signingConfigs\.\w+", "", t)
-              t = re.sub(r"signingConfig\s+signingConfigs\.\w+", "", t)
               while True:
                   m = re.search(r"signingConfigs\s*\{", t)
                   if not m:
@@ -113,5 +69,5 @@ jobs:
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v7
+          tag_name: v8
           files: "**/build/outputs/apk/debug/*.apk"
