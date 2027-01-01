@@ -1,18 +1,22 @@
-name: Build APK
-permissions:
-  contents: write
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    env:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+      - name: Add Brain
+        run: |
+          cat > /tmp/brain.py <<'PY'
+          import os, pathlib
+          root = pathlib.Path(".")
+          hits = list(root.rglob("AiBuilderRepository.kt"))
+          print("REPO FILE", hits)
+          repo = hits[0]
+          base = repo.parents[2]
+          key = os.environ.get("GEMINI_API_KEY", "")
+          print("KEY LENGTH", len(key))
+          code = pathlib.Path("/tmp/GeminiAiClient.kt").read_text()
+          (base / "integration/GeminiAiClient.kt").write_text(code.replace("__KEY__", key))
+          repo.write_text(repo.read_text().replace("LocalPrototypeAiClient", "GeminiAiClient"))
+          for man in root.rglob("AndroidManifest.xml"):
+              if "src/main" in str(man):
+                  t = man.read_text()
+                  if "android.permission.INTERNET" not in t:
+                      man.write_text(t.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1))
+          print("BRAIN ADDED")
+          PY
+          python3 /tmp/brain.py
