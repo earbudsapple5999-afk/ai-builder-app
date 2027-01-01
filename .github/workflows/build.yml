@@ -1,20 +1,115 @@
 name: Build APK
+permissions:
+  contents: write
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
-  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Add Brain
+        run: |
+          unzip -o "ai-builder (1).zip" -d extracted >/dev/null
+          cat > /tmp/brain.py <<'PY'
+          import os, pathlib
+          B = pathlib.Path("extracted/app/src/main/java/com/example")
+          key = os.environ.get("GEMINI_API_KEY", "")
+          print("KEY LENGTH", len(key))
+          code = '''package com.example.data.integration
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.URL
+          import javax.net.ssl.HttpsURLConnection
+          class GeminiAiClient : AiProviderClient {
+              override val connectionState = BackendConnectionState.CONNECTED
+              override suspend fun sendProjectPrompt(projectId: String?, projectContextSummary: String, prompt: String): IntegrationResult<String> = withContext(Dispatchers.IO) {
+                  try {
+                      val full = "You are an expert website builder AI. Reply with a short friendly summary in Hinglish, then give ONE complete ready-to-run single-file HTML website code inside a html code block. Use inline CSS and JavaScript, make it beautiful, mobile friendly and fully working with demo data. No explanations after the code. Project context: " + projectContextSummary + " User request: " + prompt
+                      val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", full)))))
+                      var lastError = "No response"
+                      for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")) {
+                          val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=__KEY__")
+                          val conn = url.openConnection() as HttpsURLConnection
+                          conn.requestMethod = "POST"
+                          conn.setRequestProperty("Content-Type", "application/json")
+                          conn.connectTimeout = 30000
+                          conn.readTimeout = 120000
+                          conn.doOutput = true
+                          conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                          val text = (if (conn.responseCode == 200) conn.inputStream else conn.errorStream).bufferedReader().readText()
+                          if (conn.responseCode == 200) {
+                              val parts = JSONObject(text).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+                              val sb = StringBuilder()
+                              for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
+                              return@withContext IntegrationResult.Success(sb.toString())
+                          }
+                          lastError = model + " error " + conn.responseCode + ": " + text.take(300)
+                      }
+                      IntegrationResult.Failure(lastError)
+                  } catch (e: Exception) {
+                      IntegrationResult.Failure("Brain error: " + (e.message ?: "unknown"))
+                  }
+              }
+          }
+          '''
+          (B / "data/integration/GeminiAiClient.kt").write_text(code.replace("__KEY__", key))
+          repo = B / "data/repository/AiBuilderRepository.kt"
+          repo.write_text(repo.read_text().replace("LocalPrototypeAiClient", "GeminiAiClient"))
+          man = pathlib.Path("extracted/app/src/main/AndroidManifest.xml")
+          t = man.read_text()
+          if "android.permission.INTERNET" not in t:
+              man.write_text(t.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1))
+          print("BRAIN ADDED")
+          PY
+          python3 /tmp/brain.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: chmod +x gradlew
-      - run: ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Build APK
+        run: |
+          cd extracted
+          chmod +x gradlew
+          cat > /tmp/fix.py <<'PY'
+          import pathlib, re
+          for p in pathlib.Path('.').rglob('build.gradle*'):
+              if '/build/' in str(p):
+                  continue
+              t = p.read_text(errors='ignore')
+              if 'signing' not in t:
+                  continue
+              t = re.sub(r'signingConfig\s*=\s*signingConfigs\.\w+', '', t)
+              t = re.sub(r'signingConfig\s+signingConfigs\.\w+', '', t)
+              while True:
+                  m = re.search(r'signingConfigs\s*\{', t)
+                  if not m:
+                      break
+                  i = m.end() - 1
+                  d = 0
+                  j = i
+                  while j < len(t):
+                      if t[j] == '{':
+                          d += 1
+                      elif t[j] == '}':
+                          d -= 1
+                          if d == 0:
+                              break
+                      j += 1
+                  t = t[:m.start()] + t[j+1:]
+              p.write_text(t)
+          PY
+          python3 /tmp/fix.py
+          find . -name "*.keystore" -delete
+          ./gradlew assembleDebug --stacktrace
+      - name: Release APK
+        uses: softprops/action-gh-release@v2
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
+          tag_name: v7
+          files: "extracted/**/build/outputs/apk/debug/*.apk"
